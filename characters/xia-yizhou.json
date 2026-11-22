@@ -1,0 +1,14 @@
+{
+  "_note": "夏以昼（远空舰队）— 本仓库模板的默认值。新角色复制这个文件改。",
+  "palette": { "primary": "#ee8a3c", "secondary": "#79acd6" },
+  "name": "夏以昼",
+  "roman": "XIA YIZHOU",
+  "role": "人类代表",
+  "panel_tag": "TURING CORE <b>//</b> 图灵核心",
+  "panel_title": "NORN",
+  "panel_subtitle": "神经同步认证 · NEURAL SYNC AUTH",
+  "terminal": "> 目标：深空隧道终点 ｜ 航线锁定",
+  "terminal_highlight": "深空隧道终点",
+  "lines": ["航行一旦启程，", "唯一的方向", "就是前行。"],
+  "line_times": [0.1, 2.27, 3.85]
+}

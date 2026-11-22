@@ -11,6 +11,8 @@
 ## 仓库结构
 ```
 SKILL.md                         Claude skill（工作流程、审美规则、踩坑记录）
+characters/
+  xia-yizhou.json                角色配置示例：配色（主色/辅色）、名字、面板文案、字幕与时间点
 templates/
   boot-standalone.template.html  独立网页模板（含 music.mp3 / 拖入音乐）
   boot-plugin.template.html      插件内嵌模板（嵌入模式、IndexedDB 音乐）
@@ -18,7 +20,7 @@ plugin/                          DSH 插件源码（Cordis bundle：host 空实�
 tools/
   prep_media.sh                  视频转 H.264、裁手机 UI、生成平缓循环、720p 版本、配音归一化
   extract_logo.py                从截图抠 logo（主体层 + 强调色层）
-  build_html.py                  把 assets/ 填进模板 → build/*.html
+  build_html.py                  素材 + 角色配置 → build/*.html（自动换配色和文案）
   render_frames.py               逐帧确定性渲染（Playwright）→ render/vf/*.jpg
   render_voice.py                离线渲染配音（含回声）→ render/voice.wav
   mix_audio.py                   按登录节拍混入 Mixkit 音效 → render/mix.wav
@@ -32,21 +34,28 @@ assets/                          你的素材（不提交）
 FACE_SRC=assets/raw_face.mp4 VOICE_SRC=assets/raw_voice.mp3 tools/prep_media.sh
 python3 tools/extract_logo.py screenshot.jpg 200 90 620 480
 
-# 2. 单文件 HTML
-python3 tools/build_html.py standalone           # → build/boot-standalone.html
+# 2. 角色配置：复制 characters/xia-yizhou.json，改配色、名字、文案、字幕
+cp characters/xia-yizhou.json characters/my-role.json
 
-# 3. DSH 插件
-python3 tools/build_html.py plugin plugin/boot.html
+# 3. 单文件 HTML
+python3 tools/build_html.py standalone --character characters/my-role.json   # → build/boot-standalone.html
+
+# 4. DSH 插件
+python3 tools/build_html.py plugin plugin/boot.html --character characters/my-role.json
 cd plugin && npm install && npm run build && cd ..
 dsh plugin --profile web add ./plugin             # 重启 dsh web，强制刷新
 
-# 4. MP4
+# 5. MP4
 pip install playwright && playwright install chromium
 python3 tools/render_frames.py build/boot-standalone.html
 python3 tools/render_voice.py  build/boot-standalone.html
 python3 tools/mix_audio.py render/voice.wav assets/sfx render/mix.wav
 tools/make_mp4.sh render/vf render/mix.wav AwesomeJulie_boot.mp4
 ```
+
+## 配色
+配色属于角色，每个角色单独设置：`characters/<角色>.json` 里的 `palette.primary`（主色）和 `palette.secondary`（辅色）。
+模板默认是夏以昼的橙 `#ee8a3c` / 蓝 `#79acd6`；换成别的颜色时，所有橙色系会映射到主色、蓝色系映射到辅色，保留原来的明暗层次。
 
 ## 插件里的背景音乐
 「设置 → 通用 → 开机动画 · 背景音乐」：选择 / 更换本地音乐、粘贴音乐链接（MP3 直链，或网易云歌曲页链接自动转换）、清除、预览开机动画。
