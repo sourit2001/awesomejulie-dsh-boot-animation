@@ -1,0 +1,14 @@
+# media you drop in locally (game/official assets are not committed)
+assets/*
+!assets/README.md
+build/
+render/
+plugin/boot.html
+plugin/src/client/boot-html.ts
+plugin/dist/
+plugin/node_modules/
+*.mp4
+*.zip
+.DS_Store
+__pycache__/
+*.pyc

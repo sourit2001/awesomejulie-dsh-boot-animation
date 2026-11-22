@@ -1,0 +1,47 @@
+{
+  "name": "awesomejulie-dsh-plugin-farspace-boot",
+  "version": "1.3.1",
+  "description": "AwesomeJulie · 远空舰队 · 启航 —— DeepSeek Harness Web UI 开机动画（支持在设置里自定义背景音乐 / 音乐链接）",
+  "keywords": [
+    "dsh-plugin",
+    "boot-animation"
+  ],
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "scripts",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "gen": "node scripts/gen-boot-html.mjs",
+    "build": "node scripts/gen-boot-html.mjs && esbuild src/index.ts --bundle --platform=node --format=cjs --external:@deepseek-ai/* --outfile=dist/index.js && esbuild src/client/index.ts --bundle --platform=browser --format=cjs --external:@deepseek-ai/* --external:react --outfile=dist/client.cjs.tmp && node scripts/wrap-client.mjs dist/client.cjs.tmp dist/client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "react": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

@@ -1,0 +1,5 @@
+# 远空舰队 · 启航 boot animation. The host half is a no-op; the browser half
+# (dsh.client + exports["./client"]) shows the boot screen over the Web UI.
+- insert:
+    - id: farspace-boot
+      name: 'awesomejulie-dsh-plugin-farspace-boot'
