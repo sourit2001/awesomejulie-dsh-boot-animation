@@ -62,10 +62,6 @@ function canPlay(url: string): Promise<boolean> {
     setTimeout(() => fin(false), 10000); a.preload = 'auto'; a.src = url; a.load()
   })
 }
-async function setMusicUrl(url: string, name: string) {
-  const d = await db()
-  return new Promise<void>(res => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ url, name }, 'music'); tx.oncomplete = () => res(); tx.onerror = () => res() })
-}
 const isAudio = (f?: File) => !!f && (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(f.name))
 function pickFile(): Promise<File | undefined> {
   return new Promise(res => {
@@ -82,7 +78,7 @@ const zh = {
   'current': '当前：{name}',
   'pick': '选择音乐', 'change': '更换音乐', 'clear': '清除', 'preview': '预览开机动画', 'bad': '请选择音频文件（MP3 等）',
   'urlPh': '或粘贴音乐链接（MP3 直链 / 网易云歌曲链接）', 'useUrl': '使用链接', 'checking': '正在检查链接…', 'badUrl': '这个链接无法播放：需要能直接播放的音频链接（VIP 歌曲通常不行）', 'urlTag': '链接',
-  'link': '使用链接', 'save': '保存', 'cancel': '取消', 'checking': '正在检查链接…', 'badlink': '链接无法播放：需要直接指向音频文件（如 .mp3）的链接', 'placeholder': '粘贴音频链接，例如 https://…/song.mp3',
+  'link': '使用链接', 'save': '保存', 'cancel': '取消', 'badlink': '链接无法播放：需要直接指向音频文件（如 .mp3）的链接', 'placeholder': '粘贴音频链接，例如 https://…/song.mp3',
 }
 const en = {
   'title': 'Boot animation · Music',
@@ -91,7 +87,7 @@ const en = {
   'current': 'Current: {name}',
   'pick': 'Choose music', 'change': 'Change music', 'clear': 'Clear', 'preview': 'Preview boot', 'bad': 'Please choose an audio file (MP3, etc.)',
   'urlPh': 'Or paste a music link (direct MP3 / NetEase song link)', 'useUrl': 'Use link', 'checking': 'Checking link…', 'badUrl': "This link can't be played: it must be a direct audio link", 'urlTag': 'Link',
-  'link': 'Use a link', 'save': 'Save', 'cancel': 'Cancel', 'checking': 'Checking link…', 'badlink': 'This link can\'t be played: it must point directly to an audio file (e.g. .mp3)', 'placeholder': 'Paste an audio link, e.g. https://…/song.mp3',
+  'link': 'Use a link', 'save': 'Save', 'cancel': 'Cancel', 'badlink': 'This link can\'t be played: it must point directly to an audio file (e.g. .mp3)', 'placeholder': 'Paste an audio link, e.g. https://…/song.mp3',
 }
 const fmt = (s: string, v: Record<string, string> = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '')
 const fallbackT = (k: string, v?: Record<string, string>) => {
