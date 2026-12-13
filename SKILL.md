@@ -11,7 +11,7 @@ description: "AwesomeJulie：用人物图片/视频/配音制作电影感开机�
 3. 可发社交平台的 1080p MP4
 
 先做 HTML 给用户看，确认后再打包插件 / 导出 MP4。用户是中文用户，回复用中文、简洁。
-命名约定：插件包名、文件名、skill 相关产物统一以 `awesomejulie-` / `AwesomeJulie` 作前缀（如 `awesomejulie-dsh-plugin-xxx-boot`、`AwesomeJulie_xxx_启航.html`），除非用户另有指定。
+命名约定：插件包名、文件名、skill 相关产物统一以 `awesomejulie-` / `AwesomeJulie` 作前缀（如 `awesomejulie-dsh-plugin-xxx-boot`、`AwesomeJulie_xxx_启航.html`），除非用户另有指定（例：祁煜项目用户指定用 `Artemis` / `artemis-` 前缀）。
 
 ## 0. 盘点素材
 - 用 device_list_dir 列用户文件夹，device_stage_files 拉进容器（device_bash 常不可用）。
@@ -50,7 +50,8 @@ description: "AwesomeJulie：用人物图片/视频/配音制作电影感开机�
 - 时间轴：一个 `cues=[[t,fn],…]` 数组，由 `AudioContext.currentTime - t0` 驱动（rAF 里推进），配音用 WebAudio 精确排程。
 - 配音：base64 → `decodeAudioData` → BufferSource → 高通 70Hz → 干声 + 双 delay 回声（0.34s/0.51s，低通 2.2k）+ 卷积混响，全部进 voiceBus。
 - file:// 下不要用 `createMediaElementSource`（跨源会静音）；背景音乐用 `<audio>` 元素 + 改 volume 做淡入/闪避。
-- 音效：`new Audio()`，先试本地 `sfx/<id>.mp3`，error 时回退 `https://assets.mixkit.co/active_storage/sfx/<id>/<id>-preview.mp3`；`cloneNode().play()` 播放。
+- 音效（推荐）：把用到的 Mixkit 音效压成单声道 96k mp3、base64 内嵌，页面加载时就创建 AudioContext（挂起状态）并 decodeAudioData，用 BufferSource 播放；第一次点击任意位置时 `AC.resume()`。这样离线、Safari、Chrome 都有声。不要为 Safari 建一堆 `<audio>` 播放池（Chrome 会内存告警）。不内嵌时才用 `new Audio()`：先试本地 `sfx/<id>.mp3`，error 时回退 `https://assets.mixkit.co/active_storage/sfx/<id>/<id>-preview.mp3`。浏览器连续下载多个文件会被拦，下载音效时给用户链接让她另存到 sfx 文件夹更稳。
+- WebGL 防崩：Chrome 会报 `CONTEXT_LOST_WEBGL`。着色器画布每帧像素限制在 ~1.1MP（RS=√(1.1e6/(W·H))）、帧率慢自动降档、监听 webglcontextlost/restored 重建；2D 叠加层 DPR 封顶 1.5；画布用 clientWidth/Height 而不是 100vh（Safari 会拉伸成椭圆）。
 - 常用 Mixkit 编号：900 点击、890 界面展开、2855 密码键、3118 科技按键、2857 保险箱拨轮、2852 电子锁成功、2853 保险箱锁、2850 机械锁转动、3116 科技确认、3114 转场扫过、169 掠过、914 科幻确认。在内置浏览器打开 mixkit 列表页，用 JS 读 `[data-audio-player-preview-url-value]` 拿真实地址；envato 预览不是免费的，跳过。
 - 背景音乐：可选；`music.mp3` 同目录自动加载（仅独立 HTML），或拖入 / 设置页选择，存 IndexedDB（store `kv`，key `music`，值 `{blob,name,type}` 或 `{url,name}`）。
 - 自动播放限制：必须由一次点击触发声音，所以保留「点击 · 启航」。
@@ -82,21 +83,22 @@ awesomejulie-dsh-plugin-xxx-boot/
   `dsh.client.inject` 不写的话设置页接口拿不到，设置行不会出现。
 - cordis.patch.yml：`- insert:\n    - id: xxx-boot\n      name: '<包名>'`
 - 宿主半（dist/index.js）：空 `apply`。
-- 浏览器半：`inject = { required: [], optional: ['slots','locale'] }`（可选，保证老版本也能播动画）。`apply(ctx)`：
-  - 创建全屏 iframe：`srcdoc = BOOT_HTML`、`allow='autoplay; fullscreen'`、z-index 最大；收到 done 消息后淡出移除。
+- 浏览器半：`export const inject = ['slots','locale']`（cordis 4.1 数组写法；旧的 `{ required, optional }` 对象写法会导致安装失败）。`apply(ctx)` 末尾必须 `return () => close()`（插件卸载/重载时清理），并导出 `play` / `close`。`apply(ctx)`：
+  - 创建全屏 iframe：`srcdoc = BOOT_HTML`、`allow='autoplay; fullscreen'`、z-index 最大；`load` 后 `contentWindow.focus()`（否则 Esc 可能无效）；收到 done 消息后淡出移除。iframe 里 HTML 的 `postMessage` type、插件监听的 MSG、IndexedDB 库名必须是同一个字符串。
   - sessionStorage 标记：同一标签页只播一次；`window.xxxReplay()` 重播。
   - 设置页一行（设置 → 通用）：`ctx.locale.register(NS,{zh,en})`；`ctx.slots.inject('settings.general.item', () => ctx.slots.register({name:'settings.general.item', id, order:40, locale:NS}, Row))`。Row 是 React 组件（`React.createElement`，props 里有 `t`），功能：选择/更换音乐、清除、粘贴链接（先用 `new Audio()` 试 canplay 再保存；网易云歌曲页链接转 `https://music.163.com/song/media/outer/url?id=<id>.mp3`）、预览开机动画。样式用 `--dsw-alias-*` token。
   - 控制台兜底：`xxxSetMusic()` / `xxxSetMusicUrl(url)` / `xxxClearMusic()`。
   - 启动打印诊断：`[xxx-boot] loaded · settings slot: yes/NO · react: yes/NO · locale: yes/NO`。
-- dist/client.js 用 wrap 脚本包成双模式：有 `module/require` 时走 CJS；否则 `window.__ModuleLoader__.load({id:'<包名>', factory})`。React 用 `require('react')`（try/catch，失败则不加设置行）。
-- 容器里装不了 esbuild 时手写等价 JS，并保留 `npm run build` 脚本供用户重建。
+- dist/client.js 用 wrap 脚本包成双模式。**关键**：DSH 的模块表调用 `factory(require)`，只传一个参数，并把**返回值**当作模块导出。wrap 必须是 `function factory(require){var module={exports:{}},exports=module.exports;(function(module,exports,require){<bundle>})(module,exports,require);return module.exports}`；有 `module/require` 时 `module.exports=factory(require)`，否则 `window.__ModuleLoader__.load({id:'<包名>', factory})`。旧写法 `factory(module,exports,require)` 不返回值 → 插件装不上。秦彻 N109 包是旧写法，不要照抄；正确参考：xyz开机动画/X02/awesomejulie-dsh-plugin-x02-boot.zip、祁煜开机/DSH插件/artemis-dsh-plugin-qiyu-boot。React 用 `require('react')`（try/catch，失败则不加设置行）。
+- 构建脚本（package.json）：`node scripts/gen-boot-html.mjs && esbuild src/index.ts --format=cjs --platform=node --outfile=dist/index.js && esbuild src/client/index.ts --bundle --format=cjs --platform=browser --external:react --outfile=build/client.cjs && node scripts/wrap-client.mjs`，并写 `"devDependencies": {"esbuild": "*"}`。容器里 esbuild 在 /opt/npm-tools/node_modules：临时 `ln -s` 成 node_modules、PATH 加上其 .bin 再 `npm run build`，打包前删掉软链和 build/。
 - 视频压到 720p（crf 26）控制插件体积（≈2.6MB）。
 - 安装：`dsh plugin --profile web add ./<包名>`，重启 `dsh web`，强制刷新。附中文《使用说明.txt》。
+- 交付时给用户一段可直接发给 DSH 让它代装的话：插件文件夹绝对路径 + 「如已装过同名插件先卸载」+ `cd` 到上一级目录 + `dsh plugin --profile web add ./<包名>` + 重启 dsh web。交付前用 device_bash 确认用户电脑上的文件是新版（版本号、`factory(require)`、`inject = [` 都在）。改动后把 version 加一。
 - iframe srcdoc 与 Harness 同源，所以 IndexedDB 共享；用户之前存过的音乐会一直在（卸载插件也不会清），这不是插件内置。
 
 ## 5. 测试（必须做）
 - Playwright + `/usr/bin/google-chrome` 截图检查关键时间点；起本地 `python3 -m http.server`（会自己停，需要时重启）。
-- 模拟 DSH：页面里实现 `window.__ModuleLoader__`，用 `/opt/npm-tools/node_modules` 里的 react / react-dom / scheduler（cjs）提供 React，假 ctx 的 `slots.register` 用 `createRoot` 渲染 Row。验证：设置行出现、选文件/链接/清除、预览时 iframe 内 `bgm.src` 正确且在播放、播完 iframe 被移除、SKIP 关闭。
+- 模拟 DSH：页面里实现 `window.__ModuleLoader__`，**按真实方式调用**：`const exp = factory(n => n==='react' ? React : throwErr)`，用返回值调 `exp.apply(ctx)`（不要用 factory(module,exports,require) 测，那样测不出装不上的问题）。用 esbuild 把 harness（import react / react-dom/client）打成 iife，假 ctx 的 `slots.register` 用 `createRoot` 渲染 Row。验证：`exp.inject` 是数组、apply 返回函数、设置行出现（用 `locale:'zh-CN'` 看中文）、选文件/链接/清除、预览时 iframe 内 `bgm.src` 正确、播完 iframe 被移除、Esc/SKIP 关闭、调用返回的清理函数后 iframe 被移除（headless 很慢，等 ≥2s 再判断）。另外 `node -e "require('./dist/index.js')"` 确认宿主半可加载。
 - 注意 iframe 里的 `let` 变量不在 window 上；用 `w.bgm`（id 元素）判断。
 - 说明：无法在真 Harness 里测，交付时让用户按诊断日志反馈。
 
@@ -107,7 +109,24 @@ awesomejulie-dsh-plugin-xxx-boot/
 - 开头加入口画面：idle 0.8s → 按下 → 0.26s 后 gate 消失再 start（PRE≈1.06s）。录制时隐藏 `#ctl`、`#bgmLabel`。
 - 音频离线渲染：OfflineAudioContext 冒充 AudioContext 调页面 `initAudio()`+`voice(t)`（注意 evaluate 里局部变量别遮蔽页面的 `out` 等函数，用 `window.xxx`）。音效文件需真实下载：经用户同意后用内置浏览器 fetch→blob→`a.download` 下载到「下载」文件夹（桌面 App 可能存成 `.Q6L2SF6YDW.com.anthropic.claudefordesktop.*` 隐藏文件，按文件大小对应编号），申请该文件夹权限后 stage 进容器；按 cue 时间用 ffmpeg `adelay`+`volume`+`amix(normalize=0)` 混音。
 - 合成：`-framerate 30` + `loudnorm=I=-16:TP=-1.5` + 末尾 0.8s 淡出，`libx264 -crf 19 -preset slow -movflags +faststart`，AAC 192k。
-- 抽帧拼图检查后用 SendUserFile 发送，并 device_commit_files 写回用户文件夹；外置盘常超时，逐个文件提交，失败就写到 ~/Downloads。
+- 抽帧拼图检查后用 SendUserFile 发送，并 device_commit_files 写回用户文件夹；外置盘常超时，逐个文件提交，失败就写到 ~/Downloads。大于 25MB 的 MP4 先 SendUserFile，再用返回的 fileUuid commit；同名文件已存在就加版本后缀，不覆盖。
+- 虚拟时钟更稳的做法：`add_init_script` 里重写 performance.now / Date.now / setTimeout / setInterval（自己的计时队列）/ requestAnimationFrame，让页面自己的代码完全跑在 VT 上；用包装函数记录 sfx/amb/voice/长按声的触发时间，再用 numpy 按时间混音。顶层 `let` 变量（如 started）不在 window 上，要用 `typeof started!=='undefined'&&started` 判断。
+- 用户想展示「鼠标互动」时：可以用用户自己的录屏做开头（裁 16:9、去掉窗口边线/系统录屏工具栏），渲染部分从录屏结尾的鼠标位置接着滑到按钮长按，并叠一个 Mac 样式的箭头 SVG；两段 xfade 0.3s。箭头必须在动画 start 后淡出移除，导出前逐帧确认。注意 Mac 自带录屏不录系统声音，声音统一重新混。
 
 ## 7. 版权提醒（简短提一次即可）
 官方游戏素材（视频、立绘、配音、logo）自用风险低；公开分享插件有风险，可建议做成"模板"（素材由使用者自己放）。用户决定后不再反复提。
+
+## 8. 交互式 / 剧情型开机动画（仿生黎深 SK0905 基线测试的经验）
+- 结构：入口「轻触 · 开始测试」→ 人物开场（约 4 秒）→ 故障转场 → 全屏连续剧情画面 + 角色逐句提问 → 结尾双人同框 + 标题。节奏要快（参考《银翼杀手 2049》基线测试的一问一答），每句台词都做紧，问完马上出回答。
+- 回答（可选）：底部「你：」+ 可点的答案按钮（数字键 1/2 也可以）；「🎙 用声音回答（可选）」用 getUserMedia + webkitSpeechRecognition(zh-CN) 实时显示文字；不答约 2 秒后系统用灰字自动代答并继续，节奏不断。插件 iframe 的 allow 要加 `microphone`。
+- 台词配音：同一人物的多句语音先用 RMS + 过零率逐 50ms 分析，删掉吸气声、句尾气声和长停顿（句内留 0.12–0.3s），删掉用户不要的开头词；字幕按剪后的时间点重写。人声加电子感：环形调制（深度≈0.2）+ 梳状延迟 + 两层回声（0.19s/0.37s，反馈 0.26，低通 3.2k）+ 混响。不要用原视频的原声台词。
+- 画面：提问阶段不要循环两三秒的短片段，用原视频里连续 20 秒以上、去掉空镜和躺姿的剪辑全屏播放；每句台词轻推一下镜头、跳一格同步率。不要白屏。
+- 竖屏素材：按用户给的比例完整显示，不放大、不裁成横屏、不加边框、不做边缘羽化（会在手臂旁边出现白光）；页面底色取视频左上角像素色，跟视频背景融为一体。屏幕上要有一眼能看懂的大字（如「基线测试 / 受试者：你 / 正在对你进行测试」）。
+- 环境底噪只铺到结尾画面出现为止，结尾视频不放原声。
+- 拿不到 Mixkit 音效时（容器 / 用户电脑的 shell 都被网络白名单拦）：在内置浏览器打开 mixkit.co，用 javascript_tool 在页面里 fetch 预览 mp3 → 解码成 22.05k 单声道 μ-law → base64 拼成 JSON，每次 `MXALL.slice(i, i+250000)` 返回一段（超出上限的结果会自动存成 tool-results 文件，用 `@@n@@…@@END@@` 标记分段），在容器里拼回、解码成 mp3 再内嵌。
+
+## 9. MP4 导出补充踩坑
+- 页面里如果有全局变量叫 `VT`（例如双人视频元素），会遮住虚拟时钟：注入代码里一律写 `window.VT`。
+- 逐帧渲染时每帧给正在播放的视频 seek 到 `(VT - 开始时间) % 时长`，等 `seeked` 再截图；`play()` 改成只记录开始时间。
+- 离线混音：OfflineAudioContext 冒充 AC 时，`AudioBufferSourceNode.prototype.start` 是自己的方法，要和 `AudioScheduledSourceNode.prototype.start` 一起打补丁，把无参 start 改成当前事件时间，否则所有声音都挤在 0 秒。
+- 交互动画导出时按「不回答、自动代答」的路径渲染；结尾视频播完会定格，定格超过 3 秒就提前淡出。

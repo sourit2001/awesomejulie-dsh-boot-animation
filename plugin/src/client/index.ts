@@ -4,8 +4,8 @@ import BOOT_HTML from './boot-html'
 import { CSS } from './styles'
 
 export const name = 'farspace-boot'
-// Optional: if this Harness build has no settings slot, the boot animation still plays.
-export const inject = { required: [], optional: ['slots', 'locale'] }
+// cordis 4.1 array form; the object form { required, optional } makes the install fail.
+export const inject = ['slots', 'locale']
 
 const SEEN = 'farspace_booted'
 const NS = 'farspace-boot'
@@ -175,6 +175,8 @@ export function apply(ctx: Context & { slots?: any; locale?: any }) {
     frame.srcdoc = BOOT_HTML
     frame.allow = 'autoplay; fullscreen'
     frame.title = 'boot animation'
+    const f0 = frame
+    f0.addEventListener('load', () => { try { f0.contentWindow && f0.contentWindow.focus() } catch {} })
     frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:#050506;opacity:1;transition:opacity .7s ease'
     document.body.appendChild(frame)
     window.addEventListener('message', onMessage)
@@ -217,4 +219,5 @@ export function apply(ctx: Context & { slots?: any; locale?: any }) {
     delete w.farspaceBootReplay; delete w.farspaceBootSetMusic; delete w.farspaceBootSetMusicUrl; delete w.farspaceBootClearMusic
     document.querySelector('style[data-plugin-css="farspace-boot"]')?.remove()
   })
+  return () => close()
 }
